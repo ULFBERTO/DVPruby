@@ -1,0 +1,26 @@
+development:
+  clients:
+    default:
+      database: factumarket_audit_db
+      hosts:
+        - <%= ENV.fetch("MONGO_HOST", "localhost:27017") %>
+      options:
+        server_selection_timeout: 5
+
+test:
+  clients:
+    default:
+      database: factumarket_audit_db_test
+      hosts:
+        - <%= ENV.fetch("MONGO_HOST", "localhost:27017") %>
+      options:
+        server_selection_timeout: 5
+
+production:
+  clients:
+    default:
+      database: factumarket_audit_db
+      hosts:
+        - <%= ENV.fetch("MONGO_HOST", "mi-mongo:27017") %>
+      options:
+        server_selection_timeout: 5

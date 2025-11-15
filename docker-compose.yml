@@ -1,0 +1,73 @@
+version: "3.9"
+
+services:
+  mi-oracle:
+    image: gvenzl/oracle-xe:18-slim
+    container_name: mi-oracle
+    environment:
+      ORACLE_PASSWORD: "TuClaveSecretaAqui"
+    ports:
+      - "1521:1521"
+    healthcheck:
+      test: ["CMD", "/opt/oracle/healthcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+
+  mi-mongo:
+    image: mongo:6
+    container_name: mi-mongo
+    ports:
+      - "27017:27017"
+    command: ["mongod", "--bind_ip_all"]
+
+  customer_service:
+    build: ./customer_service
+    depends_on:
+      mi-oracle:
+        condition: service_healthy
+    environment:
+      RAILS_ENV: development
+      ORACLE_HOST: mi-oracle
+      ORACLE_PORT: 1521
+      ORACLE_DATABASE: XE
+      ORACLE_USER: system
+      ORACLE_PASSWORD: "TuClaveSecretaAqui"
+      AUDIT_SERVICE_URL: http://audit_service:3000
+    ports:
+      - "3001:3000"
+    command: ["bash", "-c", "bundle exec rails db:prepare && bundle exec rails s -b 0.0.0.0 -p 3000"]
+
+  invoice_service:
+    build: ./invoice_service
+    depends_on:
+      mi-oracle:
+        condition: service_healthy
+      customer_service:
+        condition: service_started
+      audit_service:
+        condition: service_started
+    environment:
+      RAILS_ENV: development
+      ORACLE_HOST: mi-oracle
+      ORACLE_PORT: 1521
+      ORACLE_DATABASE: XE
+      ORACLE_USER: system
+      ORACLE_PASSWORD: "TuClaveSecretaAqui"
+      CUSTOMER_SERVICE_URL: http://customer_service:3000
+      AUDIT_SERVICE_URL: http://audit_service:3000
+    ports:
+      - "3002:3000"
+    command: ["bash", "-c", "bundle exec rails db:prepare && bundle exec rails s -b 0.0.0.0 -p 3000"]
+
+  audit_service:
+    build: ./audit_service
+    depends_on:
+      - mi-mongo
+    environment:
+      RAILS_ENV: development
+      MONGO_HOST: mi-mongo:27017
+      MONGOID_ENV: development
+    ports:
+      - "3003:3000"
+    command: ["bash", "-c", "bundle exec rails s -b 0.0.0.0 -p 3000"]
